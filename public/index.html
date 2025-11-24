@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Outlawed Expressions — Berlin’s Moving Graffiti Gallery</title>
+
+  <link rel="stylesheet" href="/style.css">
+
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
+  <link href="https://fonts.cdnfonts.com/css/trashhand" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;800&display=swap" rel="stylesheet">
+
+  <!-- 必须先加载 socket.io -->
+  <script src="/socket.io/socket.io.js"></script>
+
+  <!-- 必须加载 p5.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/addons/p5.sound.min.js"></script>
+
+  <!-- 必须加载 simplepeer（p5LiveMedia 的必需依赖） -->
+  <script src="/js/simplepeer.min.js"></script>
+
+  <!-- 然后加载 p5LiveMedia（依赖 simplepeer） -->
+  <script src="/js/p5livemedia.js"></script>
+
+  <style>
+    #gameCanvasContainer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: rgba(0,0,0,0.9);
+      z-index: 10;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      visibility: hidden;
+      overflow: hidden;
+    }
+
+    canvas { display: block; }
+
+    video { display: none !important; }
+
+    #resultsContainer {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: rgba(0,0,0,0.95);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: white;
+      font-family: 'Montserrat', sans-serif;
+      visibility: hidden;
+    }
+
+    #resultsContent {
+      display: flex;
+      gap: 50px;
+      margin-bottom: 30px;
+      align-items: center;
+    }
+
+    #resultsContent img, #resultsContent canvas {
+      width: 400px;
+      height: 300px;
+      object-fit: contain;
+      border: 2px solid #ffcc00;
+      margin-top: 10px;
+    }
+
+    #resultsContainer h2 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 3em;
+      margin-bottom: 20px;
+      color: #ffcc00;
+    }
+
+    #restartBtn {
+      padding: 15px 30px;
+      border-radius: 40px;
+      background: #ffcc00;
+      color: #000;
+      border: none;
+      cursor: pointer;
+      font-size: 1.2em;
+      font-weight: bold;
+      transition: filter 0.2s ease-in-out;
+    }
+
+    #restartBtn:hover { filter: brightness(1.1); }
+
+    .role-section {
+      position: relative;
+      z-index: 15;
+    }
+  </style>
+
+</head>
+
+<body>
+
+  <!-- HERO SECTION -->
+  <section class="hero">
+    <div class="hero-left"></div>
+    <div class="hero-right"></div>
+    <div class="hero-overlay"></div>
+
+    <div class="hero-content">
+      <h1 class="main-title">OUTLAWED EXPRESSIONS</h1>
+      <h2 class="subtitle">Berlin’s Moving Graffiti Gallery</h2>
+      <p class="hero-desc">
+        A collaborative interpretation game exploring how Berlin’s subway graffiti
+        sits between free expression and public disruption.
+      </p>
+      <div class="scroll-hint">↓ SCROLL DOWN TO ENTER THE STATION ↓</div>
+    </div>
+  </section>
+
+  <!-- GALLERY -->
+  <section class="gallery-section">
+    <h2 class="section-title">Six Iconic Berlin Graffiti Works</h2>
+
+    <div class="gallery-grid">
+      <div class="gallery-item">
+        <img src="/images/dance.jpg" alt="">
+        <p class="caption"><strong>“It's Time To Dance”</strong><br>Unknown — Friedrichshain</p>
+      </div>
+
+      <div class="gallery-item">
+        <img src="/images/kiss.jpg" alt="">
+        <p class="caption"><strong>“Fraternal Kiss”</strong><br>Dmitri Vrubel — East Side Gallery</p>
+      </div>
+
+      <div class="gallery-item">
+        <img src="/images/astronaut.jpg" alt="">
+        <p class="caption"><strong>“Astronaut / Cosmonaut”</strong><br>Victor Ash — Kreuzberg</p>
+      </div>
+
+      <div class="gallery-item">
+        <img src="/images/birds.jpg" alt="">
+        <p class="caption"><strong>“Bird Spirits”</strong><br>Unknown — Mitte</p>
+      </div>
+
+      <div class="gallery-item">
+        <img src="/images/pink-giant.jpg" alt="">
+        <p class="caption"><strong>“The Pink Man”</strong><br>BLU — Kreuzberg</p>
+      </div>
+
+      <div class="gallery-item">
+        <img src="/images/dog.png" alt="">
+        <p class="caption"><strong>“Screaming Dog”</strong><br>Unknown — Teufelsberg</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROLES -->
+  <section class="role-section" id="station">
+    <h2 class="section-title">Choose Your Role</h2>
+
+    <p class="role-desc">
+      One <strong>Graffiti Artist</strong> draws on the U-Bahn door.<br>
+      Two performers reinterpret graffiti using <strong>body</strong> and <strong>face</strong>.
+    </p>
+
+    <div class="role-buttons">
+      <button class="role-btn" id="artistBtn">Graffiti Artist</button>
+      <button class="role-btn" id="p1Btn">Performer 1 (Body)</button>
+      <button class="role-btn" id="p2Btn">Performer 2 (Face)</button>
+    </div>
+
+    <p id="roleStatus"></p>
+    <button id="startRoundBtn" class="start-btn">BEGIN THE CREATION</button>
+  </section>
+
+  <!-- GAME CANVAS -->
+  <section class="game-area">
+    <div id="gameCanvasContainer"></div>
+  </section>
+
+  <!-- RESULTS -->
+  <div id="resultsContainer">
+    <h2>ROUND OVER! Comparison:</h2>
+    <div id="resultsContent">
+      <div>
+        <h3>Your Artwork</h3>
+        <canvas id="finalArtistCanvas"></canvas>
+      </div>
+      <div>
+        <h3>Original Graffiti</h3>
+        <img id="originalGraffitiImage">
+      </div>
+    </div>
+    <button id="restartBtn">Play Another Round</button>
+  </div>
+
+  <!-- MAIN JS -->
+  <script src="/main.js?v=999888777"></script>
+
+</body>
+</html>

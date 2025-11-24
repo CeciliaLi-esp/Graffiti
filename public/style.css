@@ -1,0 +1,222 @@
+/* GLOBAL ---------------------------------------------------- */
+
+body {
+  margin: 0;
+  padding: 0;
+  background: #000;
+  color: #fff;
+  font-family: 'Montserrat', sans-serif;
+}
+
+h1, h2 {
+  margin: 0;
+  padding: 0;
+}
+
+
+/* HERO SECTION ---------------------------------------------- */
+
+.hero {
+  position: relative;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.hero-left,
+.hero-right {
+  position: absolute;
+  top: 0; 
+  width: 50%;
+  height: 100%;
+  background-size: cover;
+  background-position: center;
+  filter: brightness(0.75); 
+}
+
+.hero-left {
+  left: 0;
+  background-image: url('/images/subway-1.jpg');
+}
+
+.hero-right {
+  right: 0;
+  background-image: url('/images/subway-2.jpg');
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.35);
+}
+
+.hero-content {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  max-width: 800px;
+  padding: 0 20px;
+}
+
+.main-title {
+  font-family: 'Trashhand', sans-serif; 
+  font-size: 5rem;
+  color: #ffcc00;
+  letter-spacing: 3px;
+  margin-bottom: 10px;
+}
+
+.subtitle {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 2.4rem;
+  color: #f2f2f2;
+  letter-spacing: 1px;
+  margin-bottom: 20px;
+}
+
+.hero-desc {
+  font-size: 1.2rem;
+  line-height: 1.6;
+  color: #e0e0e0;
+  max-width: 700px;
+  margin: 0 auto 40px auto;
+}
+
+/* Scroll Hint */
+.scroll-hint {
+  background: #ffcc00;
+  color: #000;
+  padding: 12px 28px;
+  display: inline-block;
+  font-weight: 700;
+  border-radius: 40px;
+  font-size: 1.1rem;
+  letter-spacing: 1px;
+  box-shadow: 0 0 8px rgba(255,204,0,0.7);
+}
+
+
+
+/* GALLERY ---------------------------------------------------- */
+
+.gallery-section {
+  padding: 80px 10%;
+  text-align: center;
+  background: #0b0b0b;
+}
+
+.section-title {
+  font-family: 'Bebas Neue', sans-serif;
+  font-size: 3rem;
+  color: #ffcc00;
+  letter-spacing: 1px;
+  margin-bottom: 40px;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 26px;
+}
+
+.gallery-item img {
+  width: 100%;
+  height: 280px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.caption {
+  margin-top: 10px;
+  font-size: 1rem;
+  opacity: 0.9;
+}
+
+
+
+/* ROLES ------------------------------------------------------ */
+
+.role-section {
+  padding: 100px 10%;
+  text-align: center;
+  background: #111;
+}
+
+.role-desc {
+  font-size: 1.1rem;
+  color: #e2e2e2;
+  line-height: 1.5;
+  max-width: 760px;
+  margin: 0 auto 30px auto;
+}
+
+.role-buttons {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.role-btn {
+  padding: 15px 25px;
+  border-radius: 40px;
+  background: #000;
+  color: #fff;
+  border: 2px solid #666;
+  cursor: pointer;
+  font-size: 1.15rem;
+  font-family: 'Bebas Neue', sans-serif;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease; /* Smooth transition */
+}
+
+.role-btn:hover {
+  background: #ffcc00;
+  border-color: #ffcc00;
+  color: #000;
+}
+
+.role-btn:disabled {
+  opacity: 0.5; /* Visually indicate disabled state */
+  cursor: not-allowed; /* Change cursor for disabled buttons */
+  background: #333; /* Darker background when disabled */
+  border-color: #333;
+  color: #999;
+}
+
+#roleStatus {
+    margin-top: 15px;
+    font-size: 1.2em;
+    font-weight: bold;
+    color: #ffcc00; /* Yellow for role status */
+}
+
+
+.start-btn {
+  margin-top: 20px;
+  padding: 18px 38px;
+  background: #ffcc00;
+  border-radius: 40px;
+  color: #000;
+  font-size: 1.3rem;
+  cursor: pointer;
+  font-family: 'Bebas Neue';
+  border: none; /* Ensure no default border */
+  transition: filter 0.2s ease;
+}
+
+.start-btn:hover {
+  filter: brightness(1.08);
+}
+
+.start-btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    background: #555; /* Darker background when disabled */
+    color: #bbb;
+}
+
+/* We removed the conflicting 'canvas, video' rules from here.
+   The visibility and z-index are now controlled by the <style> block in index.html
+   and JavaScript in main.js, ensuring proper layering and interaction.
+*/
