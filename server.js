@@ -1,131 +1,206 @@
-// Import necessary modules
-const express = require('express');
-const http = require('http');
-const socketIo = require('socket.io');
-
-// Initialize Express app and HTTP server
+const express = require("express");
 const app = express();
-const server = http.createServer(app);
+const http = require("http").createServer(app);
+const io = require("socket.io")(http);
 
-// Initialize Socket.IO with the server
-const io = socketIo(server);
+app.use(express.static("public"));
 
-// Define a list of graffiti image filenames
+// roles
+let roles = { artist: null, p1: null, p2: null };
+
+// round data
+let currentGraffiti = null;
+let roundOngoing = false;
+
+// guesses
+let p1Guess = null;
+let p2Guess = null;
+
+// NEW — record answer times (sent from clients)
+let p1Time = null;
+let p2Time = null;
+
 const graffitiImages = [
-    "dance.jpg", "kiss.jpg", "astronaut.jpg",
-    "birds.jpg", "pink-giant.jpg", "dog.png"
+  "dance.jpg", "kiss.jpg", "astronaut.jpg",
+  "birds.jpg", "pink-giant.jpg", "dog.png"
 ];
-let currentGraffiti = null; // Stores the filename of the graffiti chosen for the current round
 
-// Stores the socket ID of the client currently assigned to each role
-let roles = {
-    artist: null,
-    p1: null, // Performer 1
-    p2: null  // Performer 2
-};
+//--------------------------------------------------
+// CONNECTION
+//--------------------------------------------------
+io.on("connection", socket => {
+  console.log("Connected:", socket.id);
 
-// Stores all currently connected client socket IDs
-let connectedClients = {};
+  //--------------------------------------------------
+  // CHOOSE ROLE
+  //--------------------------------------------------
+  socket.on("chooseRole", role => {
 
-// Serve static files from the 'public' directory
-app.use(express.static('public'));
+    if (roles[role] !== null && roles[role] !== socket.id) {
+      socket.emit("rolesReady", roles);
+      return;
+    }
 
-// Socket.IO connection event handler
-io.on('connection', (socket) => {
-    console.log('A user connected:', socket.id);
-    connectedClients[socket.id] = true; // Add client to connected list
+    roles[role] = socket.id;
+    socket.emit("roleAssigned", role);
+    io.emit("rolesReady", roles);
 
-    // Send the current role assignments to the newly connected client
-    socket.emit('roleUpdate', roles);
+    console.log(`Assigned ${role} → ${socket.id}`);
+  });
 
-    // Handle role request from a client
-    socket.on('requestRole', (role) => {
-        if (roles[role] === null) { // Check if the requested role is available
-            roles[role] = socket.id; // Assign the role to this client
-            socket.emit('roleAssigned', role); // Confirm role assignment to the client
-            io.emit('roleUpdate', roles); // Broadcast updated roles to all clients
-            console.log(`${socket.id} assigned as ${role}`);
+  socket.on("requestRolesUpdate", () => {
+    io.emit("rolesReady", roles);
+  });
 
-            // If a Performer role is assigned and a graffiti image is already chosen, send it
-            if ((role === 'p1' || role === 'p2') && currentGraffiti) {
-                socket.emit('receiveGraffiti', currentGraffiti);
-            }
-        } else {
-            socket.emit('roleDenied'); // Deny role if already taken
-            console.log(`${socket.id} denied role ${role} (already taken by ${roles[role]})`);
-        }
-    });
 
-    // Handle 'startRound' request (only from the Artist)
-    socket.on('startRound', () => {
-        if (socket.id === roles.artist) { // Ensure only the Artist can start a round
-            // Randomly select a graffiti image for the round
-            currentGraffiti = graffitiImages[Math.floor(Math.random() * graffitiImages.length)];
-            io.emit('receiveGraffiti', currentGraffiti); // Send the chosen graffiti to all clients
-            io.emit('roundStarted'); // Notify all clients that the round has started
-            console.log(`Round started by Artist ${socket.id} with graffiti: ${currentGraffiti}`);
-        }
-    });
+  //--------------------------------------------------
+  // ARTIST REQUESTS COUNTDOWN
+  //--------------------------------------------------
+  socket.on("requestCountdown", () => {
+    if (socket.id !== roles.artist) return;
 
-    // Handle drawing data from the Artist
-    socket.on('draw', (data) => {
-        if (socket.id === roles.artist) { // Ensure only the Artist can send drawing data
-            io.emit('remoteDraw', data); // Broadcast drawing data to all clients
-        }
-    });
+    currentGraffiti =
+      graffitiImages[Math.floor(Math.random() * graffitiImages.length)];
 
-    // Handle 'eraseAll' command from the Artist (e.g., drawing in forbidden area)
-    socket.on('eraseAll', () => {
-        if (socket.id === roles.artist) { // Ensure only the Artist can send erase command
-            io.emit('clearCanvas'); // Broadcast canvas clear command to all clients
-        }
-    });
+    let count = 3;
 
-    // Handle 'roundEnded' event from the Artist when the timer runs out
-    socket.on('roundEnded', () => {
-        // This event signifies the end of the drawing phase, triggering result display
-        io.emit('roundFinished', { originalGraffiti: currentGraffiti }); // Notify all clients to show results
-        console.log('Round finished, preparing for comparison.');
-    });
+    let interval = setInterval(() => {
+      io.emit("countdown", count);
 
-    // Handle request to restart the game from any client (e.g., after viewing results)
-    socket.on('requestRestart', () => {
-        console.log('Game restart requested.');
-        resetGame(); // Reset server-side game state
-        io.emit('gameReset'); // Notify all clients to reset their game state
-        io.emit('roleUpdate', roles); // Update role buttons for new players
-    });
+      if (count === 0) {
+        clearInterval(interval);
+        startRound();
+      }
 
-    // Handle client disconnection
-    socket.on('disconnect', () => {
-        console.log('A user disconnected:', socket.id);
-        delete connectedClients[socket.id]; // Remove client from connected list
+      count--;
+    }, 1000);
+  });
 
-        // If the disconnected client held a role, free up that role
-        for (const role in roles) {
-            if (roles[role] === socket.id) {
-                roles[role] = null;
-                io.emit('roleUpdate', roles); // Broadcast updated roles to all clients
-                console.log(`${socket.id} (was ${role}) disconnected.`);
-            }
-        }
-        // If all players disconnect, reset the entire game state
-        if (Object.keys(connectedClients).length === 0) {
-            resetGame();
-            io.emit('gameReset'); // Ensure all clients also reset if they reconnect later
-        }
-    });
+
+  //--------------------------------------------------
+  // DRAW DATA
+  //--------------------------------------------------
+  socket.on("draw", data => {
+    socket.broadcast.emit("remoteDraw", data);
+  });
+
+
+  //--------------------------------------------------
+  // PLAYER GUESS (INCLUDES TIME)
+  //--------------------------------------------------
+  socket.on("submitGuess", ({ role, guess, time }) => {
+
+    if (!roundOngoing) return;
+
+    if (role === "p1" && !p1Guess) {
+      p1Guess = guess;
+      p1Time = time;         // save time
+    }
+
+    if (role === "p2" && !p2Guess) {
+      p2Guess = guess;
+      p2Time = time;         // save time
+    }
+
+    // if both answered → end round
+    if (p1Guess && p2Guess) {
+      endRound();
+    }
+  });
+
+
+  //--------------------------------------------------
+  // FORCE END (TIMEOUT)
+  //--------------------------------------------------
+  socket.on("forceEnd", () => {
+    if (roundOngoing) endRound();
+  });
+
+
+  //--------------------------------------------------
+  // ARTIST SENDS FINAL CANVAS
+  //--------------------------------------------------
+  socket.on("sendCanvas", data => {
+
+    let result = {
+      correct: currentGraffiti,
+
+      p1Guess: p1Guess,
+      p2Guess: p2Guess,
+
+      // broadcast time to all clients
+      p1Time: p1Time,
+      p2Time: p2Time,
+
+      canvas: data
+    };
+
+    io.emit("roundFinished", result);
+
+    resetRound();
+  });
+
+
+  //--------------------------------------------------
+  // DISCONNECT
+  //--------------------------------------------------
+  socket.on("disconnect", () => {
+    console.log("Disconnected:", socket.id);
+
+    // clear role
+    for (let r in roles) {
+      if (roles[r] === socket.id) roles[r] = null;
+    }
+
+    resetRound();
+    io.emit("rolesReady", roles);
+  });
+
 });
 
-// Function to reset the server's game state
-function resetGame() {
-    roles = { artist: null, p1: null, p2: null }; // Clear all assigned roles
-    currentGraffiti = null; // Clear the current graffiti
-    console.log('Server game state reset.');
+
+//--------------------------------------------------
+// HELPERS
+//--------------------------------------------------
+function startRound() {
+  roundOngoing = true;
+
+  p1Guess = null;
+  p2Guess = null;
+
+  p1Time = null;
+  p2Time = null;
+
+  io.emit("roundStarted", {
+    graffiti: currentGraffiti
+  });
 }
 
-// Define the port the server will listen on
-const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-    console.log(`Server listening on port ${PORT}`);
+
+function endRound() {
+  roundOngoing = false;
+
+  // ask artist to send final canvas
+  io.to(roles.artist).emit("requestCanvas");
+}
+
+
+function resetRound() {
+  roundOngoing = false;
+
+  currentGraffiti = null;
+
+  p1Guess = null;
+  p2Guess = null;
+
+  p1Time = null;
+  p2Time = null;
+}
+
+
+//--------------------------------------------------
+http.listen(4000, () => {
+  console.log("Server running → http://localhost:4000");
 });
+
+

@@ -1,118 +1,179 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Outlawed Expressions — Berlin’s Moving Graffiti Gallery</title>
 
   <link rel="stylesheet" href="/style.css">
 
+  <!-- Fonts -->
   <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&display=swap" rel="stylesheet">
   <link href="https://fonts.cdnfonts.com/css/trashhand" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;800&display=swap" rel="stylesheet">
 
-  <!-- 必须先加载 socket.io -->
+  <!-- Socket.IO -->
   <script src="/socket.io/socket.io.js"></script>
-
-  <!-- 必须加载 p5.js -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/p5.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.7.0/addons/p5.sound.min.js"></script>
-
-  <!-- 必须加载 simplepeer（p5LiveMedia 的必需依赖） -->
-  <script src="/js/simplepeer.min.js"></script>
-
-  <!-- 然后加载 p5LiveMedia（依赖 simplepeer） -->
-  <script src="/js/p5livemedia.js"></script>
 
   <style>
-    #gameCanvasContainer {
+    /* ===========================
+       GAME MODAL / GAME UI
+    ============================ */
+    #gameModalOverlay {
       position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      background-color: rgba(0,0,0,0.9);
-      z-index: 10;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      visibility: hidden;
-      overflow: hidden;
+      top:0; left:0;
+      width:100vw; height:100vh;
+      background: rgba(0,0,0,0.96);
+      display:none;
+      z-index: 999;
+      color:white;
+      font-family: 'Montserrat', sans-serif;
     }
 
-    canvas { display: block; }
+    .center-modal {
+      width:100%;
+      height:100%;
+      display:flex;
+      flex-direction:column;
+      justify-content:center;
+      align-items:center;
+      text-align:center;
+    }
 
-    video { display: none !important; }
+    .role-btn {
+      padding:18px 36px;
+      font-size:1.3rem;
+      border-radius:10px;
+      border:none;
+      margin:10px;
+      cursor:pointer;
+      background:#ffcc00;
+      color:black;
+      font-weight:700;
+      transition:0.2s;
+    }
+    .role-btn:hover { filter:brightness(1.1); }
 
-    #resultsContainer {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      background-color: rgba(0,0,0,0.95);
-      z-index: 20;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      color: white;
-      font-family: 'Montserrat', sans-serif;
-      visibility: hidden;
+    /* GAME CONTAINER */
+    #gameContainer {
+      display:none;
+      width:100vw;
+      height:100vh;
+      overflow:hidden;
+      display:flex;
+    }
+    #leftPanel {
+      width:35%;
+      height:100%;
+      padding:20px;
+      background:#1a1a1a;
+      overflow-y:auto;
+      box-sizing:border-box;
+      position:relative;
+    }
+    #rightPanel {
+      width:65%;
+      height:100%;
+      position:relative; /* <-- IMPORTANT FIX */
+      background:#000;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+    }
+
+    #artistCanvasHolder, #viewerCanvasHolder {
+      width:95%;
+      height:90%;
+      border:2px solid #ffcc00;
+      border-radius:10px;
+      overflow:hidden;
+      position:relative;  /* <-- FIX */
+      z-index:1;          /* <-- FIX */
+    }
+
+    .image-grid {
+      display:grid;
+      grid-template-columns:repeat(2, 1fr);
+      gap:15px;
+      margin-top:20px;
+    }
+
+    .guess-img {
+      width:100%;
+      border-radius:8px;
+      cursor:pointer;
+      border:3px solid transparent;
+      transition:0.2s;
+    }
+    .guess-img:hover { transform:scale(1.03); }
+    .selected { border:3px solid #ffcc00 !important; }
+
+    #timerDisplay {
+      position:absolute;
+      top:20px;
+      left:50%;
+      transform:translateX(-50%);
+      font-size:2.5rem;
+      font-family:'Bebas Neue';
+      color:#ffcc00;
+      z-index:2000;
+    }
+
+    /* RESULTS SCREEN */
+    #resultsScreen {
+      position:fixed;
+      top:0; left:0;
+      width:100vw; height:100vh;
+      background:rgba(0,0,0,0.95);
+      color:white;
+      display:none;
+      justify-content:center;
+      align-items:center;
+      flex-direction:column;
+      padding:20px;
+      text-align:center;
+      z-index:2000;
     }
 
     #resultsContent {
-      display: flex;
-      gap: 50px;
-      margin-bottom: 30px;
-      align-items: center;
+      display:flex;
+      gap:40px;
+      margin-top:20px;
     }
 
     #resultsContent img, #resultsContent canvas {
-      width: 400px;
-      height: 300px;
-      object-fit: contain;
-      border: 2px solid #ffcc00;
-      margin-top: 10px;
-    }
-
-    #resultsContainer h2 {
-      font-family: 'Bebas Neue', sans-serif;
-      font-size: 3em;
-      margin-bottom: 20px;
-      color: #ffcc00;
+      width:380px;
+      height:300px;
+      object-fit:contain;
+      border:2px solid #ffcc00;
+      border-radius:10px;
     }
 
     #restartBtn {
-      padding: 15px 30px;
-      border-radius: 40px;
-      background: #ffcc00;
-      color: #000;
-      border: none;
-      cursor: pointer;
-      font-size: 1.2em;
-      font-weight: bold;
-      transition: filter 0.2s ease-in-out;
+      margin-top:40px;
+      padding:15px 30px;
+      font-size:1.2rem;
+      background:#ffcc00;
+      border:none;
+      border-radius:10px;
+      cursor:pointer;
+      color:#000;
+      font-weight:700;
     }
 
-    #restartBtn:hover { filter: brightness(1.1); }
-
-    .role-section {
-      position: relative;
-      z-index: 15;
-    }
   </style>
-
 </head>
 
 <body>
 
-  <!-- HERO SECTION -->
+  <!-- ================================
+       HERO SECTION (unchanged)
+  ================================= -->
   <section class="hero">
     <div class="hero-left"></div>
     <div class="hero-right"></div>
     <div class="hero-overlay"></div>
-
     <div class="hero-content">
       <h1 class="main-title">OUTLAWED EXPRESSIONS</h1>
       <h2 class="subtitle">Berlin’s Moving Graffiti Gallery</h2>
@@ -124,7 +185,9 @@
     </div>
   </section>
 
-  <!-- GALLERY -->
+  <!-- ================================
+       GALLERY (unchanged)
+  ================================= -->
   <section class="gallery-section">
     <h2 class="section-title">Six Iconic Berlin Graffiti Works</h2>
 
@@ -133,27 +196,22 @@
         <img src="/images/dance.jpg" alt="">
         <p class="caption"><strong>“It's Time To Dance”</strong><br>Unknown — Friedrichshain</p>
       </div>
-
       <div class="gallery-item">
         <img src="/images/kiss.jpg" alt="">
         <p class="caption"><strong>“Fraternal Kiss”</strong><br>Dmitri Vrubel — East Side Gallery</p>
       </div>
-
       <div class="gallery-item">
         <img src="/images/astronaut.jpg" alt="">
         <p class="caption"><strong>“Astronaut / Cosmonaut”</strong><br>Victor Ash — Kreuzberg</p>
       </div>
-
       <div class="gallery-item">
         <img src="/images/birds.jpg" alt="">
         <p class="caption"><strong>“Bird Spirits”</strong><br>Unknown — Mitte</p>
       </div>
-
       <div class="gallery-item">
         <img src="/images/pink-giant.jpg" alt="">
         <p class="caption"><strong>“The Pink Man”</strong><br>BLU — Kreuzberg</p>
       </div>
-
       <div class="gallery-item">
         <img src="/images/dog.png" alt="">
         <p class="caption"><strong>“Screaming Dog”</strong><br>Unknown — Teufelsberg</p>
@@ -161,48 +219,124 @@
     </div>
   </section>
 
-  <!-- ROLES -->
+  <!-- ================================
+       ROLE SECTION
+  ================================= -->
   <section class="role-section" id="station">
-    <h2 class="section-title">Choose Your Role</h2>
-
+    <h2 class="section-title">Ready to Play?</h2>
     <p class="role-desc">
-      One <strong>Graffiti Artist</strong> draws on the U-Bahn door.<br>
-      Two performers reinterpret graffiti using <strong>body</strong> and <strong>face</strong>.
+      Start the interactive graffiti guessing game below.
     </p>
 
-    <div class="role-buttons">
-      <button class="role-btn" id="artistBtn">Graffiti Artist</button>
-      <button class="role-btn" id="p1Btn">Performer 1 (Body)</button>
-      <button class="role-btn" id="p2Btn">Performer 2 (Face)</button>
-    </div>
-
-    <p id="roleStatus"></p>
-    <button id="startRoundBtn" class="start-btn">BEGIN THE CREATION</button>
+    <button class="role-btn" id="openGameBtn">START GAME</button>
   </section>
 
-  <!-- GAME CANVAS -->
-  <section class="game-area">
-    <div id="gameCanvasContainer"></div>
-  </section>
+  <!-- ================================
+       GAME MODAL
+  ================================= -->
+  <div id="gameModalOverlay">
 
-  <!-- RESULTS -->
-  <div id="resultsContainer">
-    <h2>ROUND OVER! Comparison:</h2>
-    <div id="resultsContent">
-      <div>
-        <h3>Your Artwork</h3>
-        <canvas id="finalArtistCanvas"></canvas>
-      </div>
-      <div>
-        <h3>Original Graffiti</h3>
-        <img id="originalGraffitiImage">
-      </div>
+    <!-- Step 1: Choose Role -->
+    <div id="roleSelectModal" class="center-modal">
+      <h1>CHOOSE YOUR ROLE</h1>
+
+      <button class="role-btn" id="artistBtn">🎨 Graffiti Artist</button>
+      <button class="role-btn" id="p1Btn">Gamer 1</button>
+      <button class="role-btn" id="p2Btn">Gamer 2</button>
+
+      <p id="roleStatus" style="margin-top:20px; font-size:1.2em;"></p>
     </div>
-    <button id="restartBtn">Play Another Round</button>
+
+    <!-- Step 2: Game UI -->
+    <div id="gameContainer">
+
+      <div id="leftPanel">
+        <h2 id="leftTitle"></h2>
+        <div id="leftContent"></div>
+      </div>
+
+      <div id="rightPanel">
+        <div id="timerDisplay"></div>
+
+        <div id="artistCanvasHolder"></div>
+        <div id="viewerCanvasHolder"></div>
+
+        <button id="startGameBtn"
+          style="
+            position:absolute;
+            bottom:30px;
+            left:50%;
+            transform:translateX(-50%);
+            padding:18px 40px;
+            font-size:1.3rem;
+            background:#ffcc00;
+            color:#000;
+            border:none;
+            border-radius:10px;
+            cursor:pointer;
+            display:none;
+            z-index:9999;
+          ">
+          START ROUND
+        </button>
+
+      </div>
+
+    </div>
   </div>
 
-  <!-- MAIN JS -->
-  <script src="/main.js?v=999888777"></script>
+  <!-- ================================
+       RESULTS SCREEN
+  ================================= -->
+  <div id="resultsScreen">
+    <h1>ROUND RESULTS</h1>
+
+    <div id="resultsMessage" style="font-size:1.5rem; margin-bottom:20px;"></div>
+
+    <div id="resultsContent">
+      <div>
+        <h3>Artist Drawing</h3>
+        <canvas id="finalCanvas"></canvas>
+      </div>
+      <div>
+        <h3>Correct Image</h3>
+        <img id="correctImage">
+      </div>
+    </div>
+
+    <div style="margin-top:30px;">
+      <h3>Gamer Guesses</h3>
+
+      <div style="display:flex; gap:40px; justify-content:center; margin-top:15px;">
+
+        <div style="text-align:center;">
+          <p id="guessP1" style="font-size:1.2rem;"></p>
+          <img id="guessP1Img" style="width:180px; height:140px; object-fit:contain; border:2px solid #ffcc00; border-radius:10px;">
+        </div>
+
+        <div style="text-align:center;">
+          <p id="guessP2" style="font-size:1.2rem;"></p>
+          <img id="guessP2Img" style="width:180px; height:140px; object-fit:contain; border:2px solid #ffcc00; border-radius:10px;">
+        </div>
+
+      </div>
+    </div>
+
+    <button id="restartBtn">Restart</button>
+  </div>
+
+  <!-- ================================
+       JS
+  ================================= -->
+  <script>
+    document.getElementById("openGameBtn").onclick = () => {
+      document.getElementById("gameModalOverlay").style.display = "block";
+    };
+  </script>
+
+  <script src="/main.js"></script>
 
 </body>
 </html>
+
+
